@@ -1,14 +1,12 @@
-// ===== 1. CONFIGURACIÓN =====
+
 const API = 'https://akabab.github.io/superhero-api/api/all.json';
 
-const contenedor = document.getElementById('main');
+const main = document.getElementById('main');
 const buscador = document.getElementById('buscador');
 
-// Acá guardamos todos los personajes (como "comidas" en el TP anterior)
 let personajes = [];
 
-// Los poderes vienen en inglés, los traducimos para mostrarlos
-const nombresHabilidades = {
+const habilidades = {
   intelligence: 'Inteligencia',
   strength: 'Fuerza',
   speed: 'Velocidad',
@@ -17,92 +15,100 @@ const nombresHabilidades = {
   combat: 'Combate'
 };
 
+function buscarHabilidad(stats) {
+  let nombre = '';
+  let valor = 0;
 
-// ===== 2. FUNCIONES AUXILIARES =====
-
-// Busca cuál es el poder más alto del personaje
-function mejorHabilidad(stats) {
-  let mejorNombre = null;
-  let mejorValor = 0;
-
-  // for...in recorre cada clave del objeto: intelligence, strength, etc.
-  for (const clave in stats) {
-    if (stats[clave] > mejorValor) {
-      mejorValor = stats[clave];
-      mejorNombre = clave;
+  for (let habilidad in stats) {
+    if (stats[habilidad] > valor) {
+      valor = stats[habilidad];
+      nombre = habilidad;
     }
   }
 
-  return mejorNombre ? `${nombresHabilidades[mejorNombre]} (${mejorValor})` : 'Sin dato';
+  if (nombre === '') {
+    return 'Sin dato';
+  }
+
+  return habilidades[nombre] + ' (' + valor + ')';
 }
 
-// La altura viene como un array: ["6'2", "188 cm"]. Nos quedamos con los cm
-function obtenerAltura(appearance) {
-  const cm = appearance.height[1];
-  return (!cm || cm === '0 cm') ? 'Sin dato' : cm;
+function verAltura(appearance) {
+  let altura = appearance.height[1];
+
+  if (!altura || altura === '0 cm') {
+    return 'Sin dato';
+  }
+
+  return altura;
 }
 
-
-// ===== 3. FETCH A LA API =====
 fetch(API)
-  .then(respuesta => {
-    // Si el servidor contesta con error cortamos acá
-    if (!respuesta.ok) {
-      throw new Error(`Error con el servidor: ${respuesta.status}`);
+  .then(res => {
+    if (!res.ok) {
+      throw new Error('No se pudieron cargar los datos');
     }
-    return respuesta.json();
+
+    return res.json();
   })
   .then(datos => {
-    // datos es un array con personajes de todas las editoriales:
-    // filter() deja solamente los de Marvel
-    const soloMarvel = datos.filter(h => h.biography.publisher === 'Marvel Comics');
+    let marvel = datos.filter(personaje => {
+      return personaje.biography.publisher === 'Marvel Comics';
+    });
 
-    // map() arma objetos simples con solo lo que vamos a mostrar
-    personajes = soloMarvel.map(h => ({
-      nombre: h.name,
-      imagen: h.images.md,
-      habilidad: mejorHabilidad(h.powerstats),
-      altura: obtenerAltura(h.appearance)
-    }));
+    personajes = marvel.map(personaje => {
+      return {
+        nombre: personaje.name,
+        imagen: personaje.images.md,
+        habilidad: buscarHabilidad(personaje.powerstats),
+        altura: verAltura(personaje.appearance)
+      };
+    });
 
-    mostrarPersonajes(personajes);
+    mostrar(personajes);
   })
   .catch(error => {
-    console.error('Error al traer los personajes:', error);
-    contenedor.innerHTML = `<p class="mensaje error">No se pudieron cargar los personajes (${error.message}).</p>`;
+    console.log(error);
+
+    main.innerHTML = '<p class="mensaje error">Hubo un problema al cargar los personajes. Intentá nuevamente.</p>';
   });
 
 
-// ===== 4. MOSTRAR LAS CARDS =====
-function mostrarPersonajes(lista) {
+function mostrar(lista) {
   if (lista.length === 0) {
-    contenedor.innerHTML = '<p class="mensaje">No se encontraron personajes con ese nombre.</p>';
+    main.innerHTML = '<p class="mensaje">No se encontraron personajes.</p>';
     return;
   }
 
-  // map() pasa cada personaje a HTML y join('') los une
-  contenedor.innerHTML = lista.map(p => `
-    <article class="card">
-      <img src="${p.imagen}" alt="${p.nombre}" loading="lazy">
-      <div class="card-info">
-        <h2>${p.nombre}</h2>
-        <ul class="datos">
-          <li><strong>Habilidad:</strong> ${p.habilidad}</li>
-          <li><strong>Altura:</strong> ${p.altura}</li>
-        </ul>
-      </div>
-    </article>
-  `).join('');
+  let tarjetas = '';
+
+  lista.forEach(personaje => {
+    tarjetas += `
+      <article class="card">
+        <img src="${personaje.imagen}" alt="${personaje.nombre}" loading="lazy">
+
+        <div class="card-info">
+          <h2>${personaje.nombre}</h2>
+
+          <ul class="datos">
+            <li><strong>Habilidad:</strong> ${personaje.habilidad}</li>
+            <li><strong>Altura:</strong> ${personaje.altura}</li>
+          </ul>
+        </div>
+      </article>
+    `;
+  });
+
+  main.innerHTML = tarjetas;
 }
 
 
-// ===== 5. BUSCADOR POR NOMBRE =====
-buscador.addEventListener('input', () => {
-  const texto = buscador.value.toLowerCase().trim();
+buscador.addEventListener('input', function() {
+  let texto = buscador.value.toLowerCase().trim();
 
-  const filtrados = personajes.filter(p =>
-    p.nombre.toLowerCase().includes(texto)
-  );
+  let resultado = personajes.filter(personaje => {
+    return personaje.nombre.toLowerCase().includes(texto);
+  });
 
-  mostrarPersonajes(filtrados);
+  mostrar(resultado);
 });
